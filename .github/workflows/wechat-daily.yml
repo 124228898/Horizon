@@ -1,0 +1,71 @@
+name: Horizon · 微信日报
+
+on:
+  schedule:
+    - cron: "0 23 * * *"  # 07:00 in China the next day
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/wechat-daily.yml'
+      - 'scripts/wechat_daily.py'
+      - 'data/config.wechat-daily.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: horizon-wechat-daily
+  cancel-in-progress: false
+
+jobs:
+  daily:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.26"
+          python-version: "3.12"
+          enable-cache: false
+      - name: 安装锁定版本的依赖
+        run: uv sync --frozen --no-dev
+      - name: 离线检查中文配置和微信格式
+        run: .venv/bin/python -m scripts.wechat_daily check
+
+      # Changes to this file are tested offline. Only the schedule or a manual run sends anything.
+      - name: 恢复加密的微信回复进度
+        if: github.event_name != 'push'
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .wx-state/session.fernet
+          key: wx-progress-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: wx-progress-v1-
+      - name: 检查微信绑定与今天的投递记录
+        id: ready
+        if: github.event_name != 'push'
+        env:
+          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT }}
+        run: .venv/bin/python -m scripts.wechat_daily ready
+      - name: 收集最近 24 小时的资讯并生成中文日报
+        if: steps.ready.outputs.send == 'yes'
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .venv/bin/python -m scripts.wechat_daily generate
+      - name: 向已绑定的个人微信投递一条日报
+        id: delivery
+        if: steps.ready.outputs.send == 'yes'
+        env:
+          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT }}
+        run: .venv/bin/python -m scripts.wechat_daily send
+      - name: 只保存加密的回复进度
+        if: always() && (steps.delivery.outcome == 'success' || steps.delivery.outcome == 'failure')
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: .wx-state/session.fernet
+          key: wx-progress-v1-${{ github.run_id }}-${{ github.run_attempt }}

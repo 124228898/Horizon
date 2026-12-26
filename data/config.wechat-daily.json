@@ -1,0 +1,46 @@
+{
+  "ai": {
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "base_url": "https://api.deepseek.com",
+    "api_key_env": "DEEPSEEK_API_KEY",
+    "languages": ["zh"],
+    "extra_body": {"thinking": {"type": "disabled"}},
+    "temperature": 0.3,
+    "max_tokens": 8192,
+    "throttle_sec": 1,
+    "analysis_concurrency": 4,
+    "enrichment_concurrency": 4
+  },
+  "processing": {
+    "profiles_dir": "profiles",
+    "default_profile": "tech-news",
+    "profile_settings": {
+      "tech-news": {"threshold": 7.0, "topic_dedup": true},
+      "tech-blog": {"threshold": 6.0, "topic_dedup": true}
+    }
+  },
+  "sources": {
+    "github": [
+      {"type": "repo_releases", "owner": "openai", "repo": "codex", "profile": "tech-news"},
+      {"type": "repo_releases", "owner": "anthropics", "repo": "claude-code", "profile": "tech-news"},
+      {"type": "repo_releases", "owner": "langchain-ai", "repo": "langgraph", "profile": "tech-news"},
+      {"type": "repo_releases", "owner": "vllm-project", "repo": "vllm", "profile": "tech-news"},
+      {"type": "repo_releases", "owner": "ollama", "repo": "ollama", "profile": "tech-news"}
+    ],
+    "hackernews": {"enabled": true, "fetch_top_stories": 25, "min_score": 125, "profile": "tech-news"},
+    "rss": [
+      {"name": "OpenAI", "url": "https://openai.com/news/rss.xml", "profile": "tech-news"},
+      {"name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "profile": "tech-blog"},
+      {"name": "Hugging Face", "url": "https://huggingface.co/blog/feed.xml", "profile": "tech-blog"},
+      {"name": "GitHub Trending", "url": "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml", "profile": "tech-news"},
+      {"name": "GitHub Changelog", "url": "https://github.blog/changelog/feed/", "profile": "tech-news"}
+    ],
+    "reddit": {"enabled": false},
+    "telegram": {"enabled": false}
+  },
+  "collection": {"time_window_hours": 24},
+  "digest": {"max_items": 12, "profile_order": ["tech-news", "tech-blog"]},
+  "webhook": {"enabled": false},
+  "wechat": {"enabled": false, "languages": ["zh"], "chunk_size": 4000}
+}
