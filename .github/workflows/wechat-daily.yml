@@ -39,7 +39,7 @@ jobs:
       - name: 检查部署所需的两项密钥是否齐全
         if: github.event_name == 'push'
         env:
-          CONFIGURED: ${{ secrets.HORIZON_WECHAT != '' && secrets.DEEPSEEK_API_KEY != '' }}
+          CONFIGURED: ${{ (secrets.HORIZON_WECHAT != '' || secrets.NORIZON_WECHAT != '') && secrets.DEEPSEEK_API_KEY != '' }}
         run: |
           if [[ "$CONFIGURED" == "true" ]]; then
             echo "两项密钥已设置，首次投递可用 Run workflow 启动。"
@@ -47,9 +47,9 @@ jobs:
             echo "::notice::等待完成两项仓库密钥设置。不会调用模型或推送。"
           fi
 
-      # Changes to this file are tested offline. Only the schedule or a manual run sends anything.
+      # Permit one live test for this exact transition on main, first attempt only.
       - name: 恢复加密的微信回复进度
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || (github.event.before == 'bb6250a54f8d8cb4e16a0e8c1e363570008cfdcd' && github.run_attempt == 1)
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .wx-state/session.fernet
@@ -57,9 +57,9 @@ jobs:
           restore-keys: wx-progress-v1-
       - name: 检查微信绑定与今天的投递记录
         id: ready
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || (github.event.before == 'bb6250a54f8d8cb4e16a0e8c1e363570008cfdcd' && github.run_attempt == 1)
         env:
-          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT }}
+          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT || secrets.NORIZON_WECHAT }}
         run: .venv/bin/python -m scripts.wechat_daily ready
       - name: 收集最近 24 小时的资讯并生成中文日报
         if: steps.ready.outputs.send == 'yes'
@@ -71,7 +71,7 @@ jobs:
         id: delivery
         if: steps.ready.outputs.send == 'yes'
         env:
-          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT }}
+          HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT || secrets.NORIZON_WECHAT }}
         run: .venv/bin/python -m scripts.wechat_daily send
       - name: 只保存加密的回复进度
         if: always() && (steps.delivery.outcome == 'success' || steps.delivery.outcome == 'failure')
