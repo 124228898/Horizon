@@ -222,10 +222,16 @@ class RSSScraper(BaseScraper):
         feed_id = _feed_id(str(source.url), safe_feed_url)
         link_base = _sanitize_feed_url(str(response.url)) if response.history else safe_feed_url
         link_entries = _link_entries(response, link_base, feed.entries)
+        # This daily ranking dates the whole list, not each individual repo.
+        ranking_date = (
+            self._parse_date(feed.feed)
+            if feed_url == "https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml"
+            else None
+        )
         pairs = zip(feed.entries, link_entries, strict=True)
         for ordinal, (entry, link_entry) in enumerate(pairs, start=1):
             try:
-                published_at = self._parse_date(entry)
+                published_at = self._parse_date(entry) or ranking_date
                 if not published_at or published_at < since:
                     continue
 

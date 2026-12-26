@@ -36,6 +36,16 @@ jobs:
         run: uv sync --frozen --no-dev
       - name: 离线检查中文配置和微信格式
         run: .venv/bin/python -m scripts.wechat_daily check
+      - name: 检查部署所需的两项密钥是否齐全
+        if: github.event_name == 'push'
+        env:
+          CONFIGURED: ${{ secrets.HORIZON_WECHAT != '' && secrets.DEEPSEEK_API_KEY != '' }}
+        run: |
+          if [[ "$CONFIGURED" == "true" ]]; then
+            echo "两项密钥已设置，首次投递可用 Run workflow 启动。"
+          else
+            echo "::notice::等待完成两项仓库密钥设置。不会调用模型或推送。"
+          fi
 
       # Changes to this file are tested offline. Only the schedule or a manual run sends anything.
       - name: 恢复加密的微信回复进度

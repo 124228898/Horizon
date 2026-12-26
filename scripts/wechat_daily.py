@@ -75,6 +75,19 @@ def save_state(box, session, last):
     CACHE.write_bytes(box.encrypt(json.dumps(payload).encode()))
 
 
+async def renew_if_needed(box, session, last):
+    """Avoid paying for a new digest while the bot is waiting for a reply."""
+    if session.remaining_budget or last == today():
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        session.save(Path(tmp) / SESSION_FILE)
+        bot = WeChatNotifier(WeChatConfig(enabled=True), StorageManager(tmp), console=QUIET)
+        await bot.refresh_context()
+        if not bot.session.remaining_budget:
+            raise SystemExit("微信预计回复额度已用完，已暂停模型调用。请给机器人发一句话后再运行。")
+        save_state(box, bot.session, last)
+
+
 def compact(items, day):
     parts = [f"☀️ AI 与开源日报 · {day}\n过去 24 小时 · 精选 {len(items)} 条"]
     if not items:
@@ -163,7 +176,8 @@ def main(mode):
         assert len(plan_chunks(compact([], today()), 4000, "zh", 1)) == 1
         print("配置与排版验证通过。本次不调用模型，不投递。")
     elif mode == "ready":
-        _, _, last = load_state()
+        box, session, last = load_state()
+        asyncio.run(renew_if_needed(box, session, last))
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             print("send=" + ("no" if last == today() else "yes"), file=f)
         if last == today():
