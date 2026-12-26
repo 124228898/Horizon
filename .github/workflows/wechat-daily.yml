@@ -47,9 +47,9 @@ jobs:
             echo "::notice::等待完成两项仓库密钥设置。不会调用模型或推送。"
           fi
 
-      # Permit one live test for this exact transition on main, first attempt only.
+      # Changes to this file are tested offline. Only the schedule or a manual run sends anything.
       - name: 恢复加密的微信回复进度
-        if: github.event_name != 'push' || (github.event.before == 'bb6250a54f8d8cb4e16a0e8c1e363570008cfdcd' && github.run_attempt == 1)
+        if: github.event_name != 'push'
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: .wx-state/session.fernet
@@ -57,7 +57,7 @@ jobs:
           restore-keys: wx-progress-v1-
       - name: 检查微信绑定与今天的投递记录
         id: ready
-        if: github.event_name != 'push' || (github.event.before == 'bb6250a54f8d8cb4e16a0e8c1e363570008cfdcd' && github.run_attempt == 1)
+        if: github.event_name != 'push'
         env:
           HORIZON_WECHAT: ${{ secrets.HORIZON_WECHAT || secrets.NORIZON_WECHAT }}
         run: .venv/bin/python -m scripts.wechat_daily ready
